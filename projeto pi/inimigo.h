@@ -38,7 +38,7 @@ typedef struct {
 
 void inimigo_inicializar(Inimigo* inimigo);
 
-// alvo_x e alvo_y e o centro do jogador, o leao persegue ele
+// alvo_x e alvo_y e o centro do jogador, so serve pra decidir quando o leao ataca (ele nao persegue)
 void inimigo_atualizar(Inimigo* inimigo, float alvo_x, float alvo_y);
 
 // true quando o leao esta atacando e o jogador esta ao alcance da mordida

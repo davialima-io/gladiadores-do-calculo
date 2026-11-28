@@ -1,11 +1,11 @@
-// inimigo: leao que persegue o jogador (correr e atacar)
+// inimigo: leao que anda de um lado pro outro e ataca quando o jogador chega perto
 #include "inimigo.h"
 #include "jogo.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#define INIMIGO_TAMANHO 100
+#define INIMIGO_TAMANHO 150
 #define INIMIGO_X_INICIAL 750
 #define INIMIGO_Y_INICIAL (ALTURA_TELA - 100 - INIMIGO_TAMANHO)
 #define INIMIGO_VELOCIDADE 3.5f
@@ -14,14 +14,12 @@
 #define FRAMES_ENTRE_PULOS 100
 
 // ataca quando o jogador esta a ate esse tanto de pixels (centro com centro)
-#define ALCANCE_ATAQUE_X 120
-#define ALCANCE_ATAQUE_Y INIMIGO_TAMANHO
+// o alcance vertical e menor que o leao de proposito, assim quem pula alto ja passa por cima
+#define ALCANCE_ATAQUE_X 150
+#define ALCANCE_ATAQUE_Y (INIMIGO_TAMANHO * 2 / 3)
 
 // pra sair do ataque o jogador precisa se afastar mais um pouco do que precisou pra entrar
 #define FOLGA_SAIDA_ATAQUE 40
-
-// abaixo disso o leao nao anda nem vira, senao ficava tremendo embaixo do jogador no pulo
-#define ZONA_PARADA_X 8
 
 // sprite sheet do leao (leao_medieval.png): cada frame sozinho numa celula de 280x200,
 // senao o recorte pegava pedaco do leao do lado
@@ -112,19 +110,15 @@ void inimigo_inicializar(Inimigo* inimigo) {
     voltar_ao_ponto_inicial(inimigo);
 }
 
-// o leao sempre olha pro jogador, mesmo parado no ataque
-static void virar_para_alvo(Inimigo* inimigo, float dx) {
-    if (fabsf(dx) <= ZONA_PARADA_X) return;
-    inimigo->direcao = (dx > 0) ? 1 : -1;
-}
-
-// o ataque so vale com o jogador perto e mais ou menos na mesma altura, senao morderia o ar quando ele pula
-// a folga evita o leao trocar de animacao a cada frame quando o jogador corre bem na borda do alcance
+// ataca quando o jogador esta perto, na frente dele e mais ou menos na mesma altura
+// (senao morderia o ar quando o jogador pula, ou de costas quando passa por ele)
+// a folga evita o leao trocar de animacao a cada frame quando o jogador esta bem na borda do alcance
 static void atualizar_estado(Inimigo* inimigo, float dx, float dy) {
-    inimigo->alvo_no_alcance = fabsf(dx) <= ALCANCE_ATAQUE_X && fabsf(dy) <= ALCANCE_ATAQUE_Y;
+    bool na_frente = dx * inimigo->direcao > 0;
+    inimigo->alvo_no_alcance = na_frente && fabsf(dx) <= ALCANCE_ATAQUE_X && fabsf(dy) <= ALCANCE_ATAQUE_Y;
 
     float folga = (inimigo->estado == INIMIGO_ATACANDO) ? FOLGA_SAIDA_ATAQUE : 0;
-    bool manter = fabsf(dx) <= ALCANCE_ATAQUE_X + folga && fabsf(dy) <= ALCANCE_ATAQUE_Y + folga;
+    bool manter = na_frente && fabsf(dx) <= ALCANCE_ATAQUE_X + folga && fabsf(dy) <= ALCANCE_ATAQUE_Y + folga;
     EstadoInimigo novo = manter ? INIMIGO_ATACANDO : INIMIGO_CORRENDO;
 
     // trocou de animacao, comeca do frame 0
@@ -135,14 +129,17 @@ static void atualizar_estado(Inimigo* inimigo, float dx, float dy) {
     }
 }
 
-// no ataque ele fica plantado, so corre quando o jogador esta fora do alcance
-static void correr_atras_do_alvo(Inimigo* inimigo, float dx) {
-    if (inimigo->estado == INIMIGO_ATACANDO) return;
-    if (fabsf(dx) <= ZONA_PARADA_X) return;
-
+// anda reto pro lado e inverte a direcao quando bate na parede, nao importa onde o jogador esta
+static void andar_em_linha_reta(Inimigo* inimigo) {
     inimigo->x += inimigo->velocidade * inimigo->direcao;
-    if (inimigo->x < 0) inimigo->x = 0;
-    if (inimigo->x + inimigo->tamanho > LARGURA_TELA) inimigo->x = LARGURA_TELA - inimigo->tamanho;
+    if (inimigo->x + inimigo->tamanho >= LARGURA_TELA) {
+        inimigo->x = LARGURA_TELA - inimigo->tamanho;
+        inimigo->direcao = -1;
+    }
+    if (inimigo->x <= 0) {
+        inimigo->x = 0;
+        inimigo->direcao = 1;
+    }
 }
 
 // de tempos em tempos sorteia se vai pular (50% de chance)
@@ -189,9 +186,8 @@ void inimigo_atualizar(Inimigo* inimigo, float alvo_x, float alvo_y) {
     float dx = alvo_x - (inimigo->x + inimigo->tamanho / 2);
     float dy = alvo_y - (inimigo->y + inimigo->tamanho / 2);
 
-    virar_para_alvo(inimigo, dx);
     atualizar_estado(inimigo, dx, dy);
-    correr_atras_do_alvo(inimigo, dx);
+    andar_em_linha_reta(inimigo);
     sortear_pulo(inimigo);
     aplicar_gravidade(inimigo);
     atualizar_animacao(inimigo);
