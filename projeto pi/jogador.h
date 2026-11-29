@@ -37,6 +37,10 @@ void jogador_desenhar_arma(const Jogador* jogador, float mouse_x, float mouse_y)
 
 float jogador_centro_x(const Jogador* jogador);
 float jogador_centro_y(const Jogador* jogador);
+
+// Posicao da mao que arremessa a lanca, do lado em que o mouse esta
+void jogador_posicao_mao(const Jogador* jogador, float mouse_x, float* mao_x, float* mao_y);
+
 bool jogador_colidiu_com_inimigo(const Jogador* jogador, const Inimigo* inimigo);
 void jogador_finalizar(Jogador* jogador);
 
