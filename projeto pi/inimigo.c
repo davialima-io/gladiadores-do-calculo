@@ -18,6 +18,12 @@
 #define ALCANCE_ATAQUE_X 150
 #define ALCANCE_ATAQUE_Y (INIMIGO_TAMANHO * 2 / 3)
 
+// caixa de colisao do corpo do leao (o desenho tem cauda, juba e patas que nao contam)
+// o quadrado inteiro deixava os cantos de cima vazios e dava dano sem encostar
+// a altura segue o dorso, a juba passa um pouco do topo, assim da pra pular por cima dele
+#define HITBOX_LEAO_LARGURA (INIMIGO_TAMANHO * 13 / 15)
+#define HITBOX_LEAO_ALTURA (INIMIGO_TAMANHO * 11 / 15)
+
 // pra sair do ataque o jogador precisa se afastar mais um pouco do que precisou pra entrar
 #define FOLGA_SAIDA_ATAQUE 40
 
@@ -94,7 +100,6 @@ static void voltar_ao_ponto_inicial(Inimigo* inimigo) {
     inimigo->vida = inimigo->vida_maxima;
 
     inimigo->estado = INIMIGO_CORRENDO;
-    inimigo->alvo_no_alcance = false;
     inimigo->frame_atual = 0;
     inimigo->tempo_animacao = 0;
 }
@@ -115,7 +120,6 @@ void inimigo_inicializar(Inimigo* inimigo) {
 // a folga evita o leao trocar de animacao a cada frame quando o jogador esta bem na borda do alcance
 static void atualizar_estado(Inimigo* inimigo, float dx, float dy) {
     bool na_frente = dx * inimigo->direcao > 0;
-    inimigo->alvo_no_alcance = na_frente && fabsf(dx) <= ALCANCE_ATAQUE_X && fabsf(dy) <= ALCANCE_ATAQUE_Y;
 
     float folga = (inimigo->estado == INIMIGO_ATACANDO) ? FOLGA_SAIDA_ATAQUE : 0;
     bool manter = na_frente && fabsf(dx) <= ALCANCE_ATAQUE_X + folga && fabsf(dy) <= ALCANCE_ATAQUE_Y + folga;
@@ -193,11 +197,6 @@ void inimigo_atualizar(Inimigo* inimigo, float alvo_x, float alvo_y) {
     atualizar_animacao(inimigo);
 }
 
-// a animacao de ataque pode durar um pouco mais que o alcance (folga), mas so morde com o jogador ao alcance
-bool inimigo_atacando(const Inimigo* inimigo) {
-    return inimigo->estado == INIMIGO_ATACANDO && inimigo->alvo_no_alcance;
-}
-
 bool inimigo_receber_dano(Inimigo* inimigo) {
     inimigo->vida--;
     if (inimigo->vida > 0) return false;
@@ -208,6 +207,16 @@ bool inimigo_receber_dano(Inimigo* inimigo) {
 
 bool inimigo_colidiu_com_tiro(const Inimigo* inimigo, float tiro_x, float tiro_y) {
     return tiro_x >= inimigo->x && tiro_x <= inimigo->x + inimigo->tamanho && tiro_y >= inimigo->y && tiro_y <= inimigo->y + inimigo->tamanho;
+}
+
+bool inimigo_colidiu_com_retangulo(const Inimigo* inimigo, float x, float y, float largura, float altura) {
+    // centrada no corpo e com os pes na base do quadrado
+    float esquerda = inimigo->x + (inimigo->tamanho - HITBOX_LEAO_LARGURA) / 2;
+    float direita = esquerda + HITBOX_LEAO_LARGURA;
+    float base = inimigo->y + inimigo->tamanho;
+    float topo = base - HITBOX_LEAO_ALTURA;
+
+    return x < direita && x + largura > esquerda && y < base && y + altura > topo;
 }
 
 // o sprite olha pra direita, entao vira quando o leao vai pra esquerda

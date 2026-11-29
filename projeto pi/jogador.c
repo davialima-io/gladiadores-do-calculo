@@ -8,8 +8,14 @@
 #define JOGADOR_ALTURA 133
 #define JOGADOR_X_INICIAL 445
 #define JOGADOR_VELOCIDADE 3
-#define JOGADOR_GRAVIDADE 0.5f
-#define JOGADOR_FORCA_PULO -16.7f
+#define JOGADOR_GRAVIDADE 0.25f
+
+// o pulo sobe ate aqui (topo do gladiador) e nao mais, os escudos das respostas terminam em y=200
+#define JOGADOR_TETO_PULO_Y 205
+
+// o corpo do gladiador e mais estreito que a caixa de 100 px (tem folga dos dois lados e a crista em cima)
+#define JOGADOR_HITBOX_MARGEM_X 12
+#define JOGADOR_HITBOX_MARGEM_TOPO 10
 
 // tempo de um tick do jogo (60 fps), usado pra contar a animacao
 #define PASSO_ANIMACAO (1.0f / 60.0f)
@@ -28,7 +34,7 @@
 #define TEMPO_FRAME_PARADO 0.15f
 #define TEMPO_FRAME_ATAQUE 0.08f
 #define TEMPO_FRAME_ANDANDO 0.16f
-#define TEMPO_FRAME_PULO 0.22f
+#define TEMPO_FRAME_PULO 0.21f
 
 // altura do personagem no gladiador.png, a escala sai dela
 #define ALTURA_REFERENCIA 229.0f
@@ -104,6 +110,13 @@ static const FrameSprite FRAMES_IDLE[IDLE_FRAMES] = {
     { 1279, 380, 218, 309, 1387.6f, 689 },
 };
 
+// forca que leva o topo do gladiador ate o teto: v = raiz(2 * gravidade * altura da subida)
+// calculada em vez de fixa pra continuar certa se o chao ou o tamanho do jogador mudarem
+static float forca_do_pulo(float gravidade, float altura_jogador) {
+    float subida = CHAO_Y - altura_jogador - JOGADOR_TETO_PULO_Y;
+    return -sqrtf(2 * gravidade * subida);
+}
+
 void jogador_inicializar(Jogador* jogador) {
     jogador->largura = JOGADOR_LARGURA;
     jogador->altura = JOGADOR_ALTURA;
@@ -113,7 +126,7 @@ void jogador_inicializar(Jogador* jogador) {
     jogador->velocidade = JOGADOR_VELOCIDADE;
     jogador->velocidade_y = 0;
     jogador->gravidade = JOGADOR_GRAVIDADE;
-    jogador->forca_pulo = JOGADOR_FORCA_PULO;
+    jogador->forca_pulo = forca_do_pulo(jogador->gravidade, jogador->altura);
 
     jogador->no_chao = false;
     jogador->espaco_anterior = false;
@@ -193,6 +206,12 @@ static void aplicar_gravidade(Jogador* jogador) {
     }
     else {
         jogador->no_chao = false;
+    }
+
+    // seguranca: mesmo com a forca mudada o jogador nunca passa do teto
+    if (jogador->y < JOGADOR_TETO_PULO_Y) {
+        jogador->y = JOGADOR_TETO_PULO_Y;
+        jogador->velocidade_y = 0;
     }
 }
 
@@ -339,10 +358,12 @@ float jogador_centro_y(const Jogador* jogador) {
 }
 
 bool jogador_colidiu_com_inimigo(const Jogador* jogador, const Inimigo* inimigo) {
-    return jogador->x < inimigo->x + inimigo->tamanho &&
-        jogador->x + jogador->largura > inimigo->x &&
-        jogador->y < inimigo->y + inimigo->tamanho &&
-        jogador->y + jogador->altura > inimigo->y;
+    float x = jogador->x + JOGADOR_HITBOX_MARGEM_X;
+    float y = jogador->y + JOGADOR_HITBOX_MARGEM_TOPO;
+    float largura = jogador->largura - 2 * JOGADOR_HITBOX_MARGEM_X;
+    float altura = jogador->altura - JOGADOR_HITBOX_MARGEM_TOPO;
+
+    return inimigo_colidiu_com_retangulo(inimigo, x, y, largura, altura);
 }
 
 void jogador_finalizar(Jogador* jogador) {

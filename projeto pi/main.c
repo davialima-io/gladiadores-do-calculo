@@ -152,12 +152,11 @@ static void iniciar_partida(Partida* p) {
 }
 
 // o inimigo so tira vida a cada INTERVALO_DANO_INIMIGO, senao zerava tudo em 1 segundo encostado
-// o leao machuca quando esta atacando (jogador ao alcance) e encostar nele continua machucando
 static void tratar_dano_do_inimigo(Partida* p) {
     double agora = al_get_time();
 
     if (agora - p->ultimo_dano_inimigo < INTERVALO_DANO_INIMIGO) return;
-    if (!inimigo_atacando(&p->inimigo) && !jogador_colidiu_com_inimigo(&p->jogador, &p->inimigo)) return;
+    if (!jogador_colidiu_com_inimigo(&p->jogador, &p->inimigo)) return;
 
     p->vidas--;
     p->ultimo_dano_inimigo = agora;
