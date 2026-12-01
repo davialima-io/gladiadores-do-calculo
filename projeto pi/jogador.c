@@ -8,7 +8,7 @@
 #define JOGADOR_ALTURA 133
 #define JOGADOR_X_INICIAL 445
 #define JOGADOR_VELOCIDADE 3
-#define JOGADOR_GRAVIDADE 0.25f
+#define JOGADOR_GRAVIDADE 0.5f
 
 // o pulo sobe ate aqui (topo do gladiador) e nao mais, os escudos das respostas terminam em y=200
 #define JOGADOR_TETO_PULO_Y 205
