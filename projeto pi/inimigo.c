@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define INIMIGO_TAMANHO 150
+#define INIMIGO_TAMANHO 100
 #define INIMIGO_X_INICIAL 750
 #define INIMIGO_Y_INICIAL (ALTURA_TELA - 100 - INIMIGO_TAMANHO)
 #define INIMIGO_VELOCIDADE 3.5f
