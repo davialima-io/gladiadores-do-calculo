@@ -1,4 +1,4 @@
-// tiro: lanca arremessavel (voo, giro e impacto)
+// tiro: lanca arremessavel (voo e impacto)
 #include "tiro.h"
 #include "jogo.h"
 #include <allegro5/allegro_primitives.h>
@@ -12,20 +12,17 @@
 #define PASSO_TIRO (1.0f / 60.0f)
 #define PI_FLOAT 3.14159265f
 
-// lanca.png (2172x724, fundo transparente): linha de cima = voo, linha de baixo = giro
+// lanca.png (2172x724, fundo transparente): linha de cima = voo
 #define LANCA_SHEET_LARGURA 2172
 #define LANCA_SHEET_ALTURA 724
 #define LANCA_FRAMES_VOO 7
-#define LANCA_FRAMES_GIRO 10
 #define LANCA_ESCALA 0.42f
 
 // a lanca tem uns 285 px no png, a metade serve pra achar o meio dela a partir da ponta
 #define LANCA_METADE_COMPRIMENTO (142 * LANCA_ESCALA)
 
-// primeiro toca o voo, depois ela passa a girar (aumente LANCA_TEMPO_VOO pra girar menos)
-#define LANCA_TEMPO_VOO 0.30f
+// animacao de voo
 #define TEMPO_FRAME_VOO 0.05f
-#define TEMPO_FRAME_GIRO 0.04f
 
 // o png nao tem frames de impacto, entao ele e desenhado com primitivas
 #define TEMPO_IMPACTO 0.30f
@@ -52,18 +49,7 @@ static const FrameLanca FRAMES_VOO[LANCA_FRAMES_VOO] = {
     { 1554, 102, 252, 84, 125.5f, 41.5f, -0.2683f },
     { 1841, 95, 282, 116, 140.5f, 56.5f, -0.3576f },
 };
-static const FrameLanca FRAMES_GIRO[LANCA_FRAMES_GIRO] = {
-    { 23, 462, 245, 80, 122.0f, 35.5f, -0.1505f },
-    { 325, 373, 87, 230, 43.5f, 114.5f, -1.8714f },
-    { 534, 361, 115, 240, 54.0f, 119.5f, -1.9882f },
-    { 728, 395, 170, 191, 84.5f, 92.0f, -2.3137f },
-    { 961, 371, 85, 239, 45.0f, 119.0f, -1.7698f },
-    { 1170, 371, 72, 239, 38.0f, 119.0f, -1.6962f },
-    { 1345, 371, 128, 239, 66.5f, 119.0f, -1.1071f },
-    { 1545, 382, 122, 233, 64.0f, 116.0f, -1.1141f },
-    { 1772, 384, 101, 226, 57.5f, 112.5f, -1.2174f },
-    { 1983, 371, 121, 244, 63.0f, 121.5f, -1.1321f },
-};
+
 // confere o tamanho porque as tabelas de frames so valem pra esse png
 static ALLEGRO_BITMAP* carregar_lanca(void) {
     ALLEGRO_BITMAP* bmp = al_load_bitmap("lanca.png");
@@ -74,11 +60,13 @@ static ALLEGRO_BITMAP* carregar_lanca(void) {
 
     int largura = al_get_bitmap_width(bmp);
     int altura = al_get_bitmap_height(bmp);
+
     if (largura != LANCA_SHEET_LARGURA || altura != LANCA_SHEET_ALTURA) {
         printf("AVISO: lanca.png tem %dx%d e o esperado e %dx%d, usando a bolinha\n", largura, altura, LANCA_SHEET_LARGURA, LANCA_SHEET_ALTURA);
         al_destroy_bitmap(bmp);
         return NULL;
     }
+
     return bmp;
 }
 
@@ -178,31 +166,31 @@ static void desenhar_impacto(const Tiro* t) {
     }
 }
 
-// voo: o desenho gira pra ficar na direcao do tiro
-// giro: os frames ja trazem a lanca em varios angulos, entao so espelha conforme o lado
+// a lanca permanece na animacao de voo e aponta na direcao do tiro
 static void desenhar_lanca(const Tiro* t) {
     bool pra_esquerda = t->direcao_x < 0;
-    bool girando = t->tempo_estado >= LANCA_TEMPO_VOO;
-    const FrameLanca* f;
-    float rotacao = 0;
 
-    if (girando) {
-        f = &FRAMES_GIRO[(int)((t->tempo_estado - LANCA_TEMPO_VOO) / TEMPO_FRAME_GIRO) % LANCA_FRAMES_GIRO];
-    }
-    else {
-        f = &FRAMES_VOO[(int)(t->tempo_estado / TEMPO_FRAME_VOO) % LANCA_FRAMES_VOO];
-        float direcao = atan2f(t->direcao_y, t->direcao_x);
-        // espelhado a lanca aponta pra esquerda, entao o angulo do frame tambem espelha
-        rotacao = pra_esquerda ? direcao - PI_FLOAT + f->angulo : direcao - f->angulo;
-    }
+    const FrameLanca* f = &FRAMES_VOO[(int)(t->tempo_estado / TEMPO_FRAME_VOO) % LANCA_FRAMES_VOO];
+
+    float direcao = atan2f(t->direcao_y, t->direcao_x);
+    float rotacao = pra_esquerda ? direcao - PI_FLOAT + f->angulo : direcao - f->angulo;
 
     // o meio do desenho fica meia lanca atras da ponta
     float centro_x = t->x - t->direcao_x * LANCA_METADE_COMPRIMENTO;
     float centro_y = t->y - t->direcao_y * LANCA_METADE_COMPRIMENTO;
+
     float pivo_x = pra_esquerda ? f->w - f->meio_x : f->meio_x;
     int espelho = pra_esquerda ? ALLEGRO_FLIP_HORIZONTAL : 0;
 
-    al_draw_tinted_scaled_rotated_bitmap_region(lanca_sheet, f->x, f->y, f->w, f->h, al_map_rgb(255, 255, 255), pivo_x, f->meio_y, centro_x, centro_y, LANCA_ESCALA, LANCA_ESCALA, rotacao, espelho);
+    al_draw_tinted_scaled_rotated_bitmap_region(
+        lanca_sheet,
+        f->x, f->y, f->w, f->h,
+        al_map_rgb(255, 255, 255),
+        pivo_x, f->meio_y,
+        centro_x, centro_y,
+        LANCA_ESCALA, LANCA_ESCALA,
+        rotacao, espelho
+    );
 }
 
 void tiros_desenhar(Tiro tiros[]) {
