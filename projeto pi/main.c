@@ -31,6 +31,13 @@
 #define BONUS_TEMPO_INIMIGO 5.0
 #define INTERVALO_DANO_INIMIGO 1.0
 
+// Fonte das equacoes. Fica na pasta do jogo pra nao depender do Windows da maquina.
+#define FONTE_EQUACAO_ARQUIVO "fonte.ttf"
+#define FONTE_EQUACAO_TAMANHO 20
+
+// Icone da janela e da barra de tarefas
+#define ICONE_ARQUIVO "icone.png"
+
 // Pontuacao
 #define PONTOS_ACERTO 100
 #define PONTOS_INIMIGO 50
@@ -87,6 +94,19 @@ static void finalizar_recursos(Recursos* r) {
     if (r->tela) al_destroy_display(r->tela);
 }
 
+// o icone e opcional, sem o arquivo o jogo abre com o icone padrao
+// o Allegro copia a imagem, entao da pra liberar o bitmap logo depois
+static void definir_icone(ALLEGRO_DISPLAY* tela) {
+    ALLEGRO_BITMAP* icone = al_load_bitmap(ICONE_ARQUIVO);
+    if (!icone) {
+        printf("Aviso: %s nao encontrado, usando o icone padrao\n", ICONE_ARQUIVO);
+        return;
+    }
+
+    al_set_display_icon(tela, icone);
+    al_destroy_bitmap(icone);
+}
+
 static bool iniciar_recursos(Recursos* r) {
     memset(r, 0, sizeof(*r));
 
@@ -99,14 +119,17 @@ static bool iniciar_recursos(Recursos* r) {
     r->tela = al_create_display(LARGURA_TELA, ALTURA_TELA);
     if (!r->tela) return false;
 
+    definir_icone(r->tela);
+
     r->fundo_ok = fundo_inicializar();
     r->timer = al_create_timer(1.0 / FPS);
     r->fila = al_create_event_queue();
     r->fonte = al_create_builtin_font();
-    r->fonte_equacao = al_load_ttf_font("C:/Windows/Fonts/arial.ttf", 20, 0);
+    r->fonte_equacao = al_load_ttf_font(FONTE_EQUACAO_ARQUIVO, FONTE_EQUACAO_TAMANHO, 0);
     r->escudo = al_load_bitmap("escudo_alternativa.png");
 
     if (!r->escudo) printf("Aviso: escudo_alternativa.png nao encontrado!\n");
+    if (!r->fonte_equacao) printf("Erro: nao achei a fonte %s\n", FONTE_EQUACAO_ARQUIVO);
 
     if (!r->fundo_ok || !r->timer || !r->fila || !r->fonte || !r->fonte_equacao) {
         finalizar_recursos(r);
@@ -409,12 +432,7 @@ static bool executar_partida(Recursos* r, Partida* p, bool* continuar_programa) 
     al_flush_event_queue(r->fila);
 
     if (partida_acabou && *continuar_programa) {
-        GameOverOpcao opcao = menu_gameover_executar(
-            r->tela,
-            p->motivo_gameover,
-            p->score,
-            p->recorde
-        );
+        GameOverOpcao opcao = menu_gameover_executar(r->tela, p->motivo_gameover, p->score, p->recorde);
 
         if (opcao == GAMEOVER_JOGAR_NOVAMENTE) {
             recomecar = true;
@@ -434,7 +452,7 @@ int main(void) {
 
     if (!iniciar_recursos(&recursos)) return 1;
 
-    // cada vez que o jogo abre o record começa em 0
+    // o recorde comeca em 0 toda vez que o jogo abre
     partida.recorde = 0;
 
     while (continuar_programa) {
